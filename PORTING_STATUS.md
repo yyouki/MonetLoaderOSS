@@ -16,13 +16,19 @@ The following points were verified from the repository source before adding the 
 - `cpp/main.cpp` already exports AML mod metadata through `AML_MYMOD`.
 - `cpp/main.cpp` requests the GTA SA package `com.rockstargames.gtasa` through `AML_NEEDGAME`.
 - `cpp/main.cpp` exports `OnModLoad` through `AML_ENTRYPOINT`, obtains the JNI environment from AML, and calls the existing initialization path.
-- `cpp/aml_stuff.h` contains an embedded AML interface declaration through AML 1.0.4. Runtime compatibility with the AML version installed on a device still needs to be tested.
+- `cpp/aml_stuff.h` contains an embedded AML interface declaration through AML 1.0.4. Its 49 virtual method declarations were compared with the first 49 virtual methods in the official AML 1.5.0 `IAML` header; their order and signatures match. Runtime compatibility with the AML version installed on a device still needs to be tested.
 - `CMakeLists.txt` selects LuaJIT by `ANDROID_ABI`.
 - Prebuilt shared LuaJIT binaries are present for both requested ABIs in both Debug and Release directories.
 - `cpp/hook/monethook.cpp` selects the ARM32 hook backend with `__arm__` and the ARM64 backend with `__aarch64__`. The backend translation units also contain architecture guards.
 - The existing README describes building with Android NDK/CMake, but the repository had no root-level GitHub Actions workflow to verify both ABIs automatically.
 
 These are source-level findings, not proof of a successful build or in-game operation.
+
+## CI failure and targeted fix
+
+The first two-ABI build attempt failed before compilation because the old Android SDK setup action requested the discontinued SDK package `tools`. The workflow was updated to use the current setup action without requesting additional SDK packages.
+
+The next run successfully installed the NDK and configured CMake for both ABIs, then both compilers failed while instantiating Sol2's `readonly_wrapper` for member-variable pointers in `script::lua_info`. The failing implementation took the address of a templated `call` function in `lib/sol/sol.hpp`. The nine field bindings were changed to explicit `sol::readonly_property` getter lambdas. Lua-visible property names and read-only behavior are preserved. The new CI run must verify the fix; no build result is assumed here.
 
 ## Build verification
 
@@ -41,7 +47,9 @@ It also checks the ELF class and machine type for both shared libraries. This ch
 - [x] Verify architecture selection in the hook implementation.
 - [x] Add a two-ABI Android NDK CI workflow.
 - [ ] Obtain successful CI build results for both ABIs.
-- [ ] Resolve any compiler or linker failures reported by CI.
+- [x] Diagnose the first CI compiler failure on both ABIs: Sol2 member-variable binding in `cpp/script/script_manager.cpp` failed to resolve its templated callback address.
+- [x] Replace nine `sol::readonly(member_pointer)` bindings with equivalent explicit read-only getter lambdas to avoid the failing template instantiation.
+- [ ] Verify the getter change resolves the compile failure and address any subsequent compiler or linker failures.
 - [ ] Test installation and mod loading in AML on a 32-bit GTA SA environment.
 - [ ] Test installation and mod loading in AML on a 64-bit GTA SA environment.
 - [ ] Verify Lua script loading, ImGui rendering, input handling, hooks, and SAMP-related behavior on device.
