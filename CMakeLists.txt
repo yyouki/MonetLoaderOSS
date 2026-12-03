@@ -35,7 +35,7 @@ add_subdirectory(lib/spdlog)
 target_link_libraries(${PROJECT_NAME} PRIVATE spdlog::spdlog)
 
 # LuaJIT
-set(LUAJIT_SHARED ON)
+set(LUAJIT_SHARED OFF) # Bundle LuaJIT into the AML-loadable mod library.
 
 if(LUAJIT_SHARED)
     set(LUAJIT_SUFFIX .so)
