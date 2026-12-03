@@ -77,3 +77,7 @@ The artifacts contain `libmonetloader.so`, the matching `libluajit-5.1.so`, and 
 ## Test policy
 
 Do not mark a build or runtime check as passed unless its corresponding command or device test actually ran. A green compile job does not mean the mod has been validated in-game.
+
+## C++ runtime packaging adjustment
+
+The downloaded CI artifacts were inspected with `readelf -d`. The first successful artifacts showed `libmonetloader.so` depending on `libc++_shared.so`, which was not included in the package. The official AML mod-development documentation's `Application.mk` example specifies `APP_STL := c++_static`. The CI configuration and README were therefore changed to use `ANDROID_STL=c++_static`. The workflow now rejects a MonetLoader binary that still has a `DT_NEEDED` entry for `libc++_shared.so`. This change is pending a fresh two-ABI CI run and artifact inspection.
