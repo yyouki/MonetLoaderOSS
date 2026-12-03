@@ -13,10 +13,14 @@ Main goal - compatibility with PC MoonLoader (as far as Mobile allows it).
 3. `example` - Example MonetLoader scripts.
 4. `lib` - Third-party code.
 
-## Installation:
+## AML build and installation:
 1. Setup the Android NDK and CMake toolchain.
-2. Build one ABI at a time using `ANDROID_ABI=armeabi-v7a` or `ANDROID_ABI=arm64-v8a`, `ANDROID_PLATFORM=android-21`, and `ANDROID_STL=c++_static`. The static C++ runtime matches AML's documented mod-build configuration.
-3. Ship the generated `libmonetloader.so` together with the matching `libluajit-5.1.so` from `lib/lua/bin/<ANDROID_ABI>/shared_release/`.
-4. Copy data from `dist` and scripts into `Android/media/<package name>` at external storage.
+2. Build one ABI at a time using `ANDROID_ABI=armeabi-v7a` or `ANDROID_ABI=arm64-v8a`, `ANDROID_PLATFORM=android-21`, and `ANDROID_STL=c++_static`.
+3. The build links LuaJIT statically into `libmonetloader.so`. Put only `libmonetloader.so` in AML's flat mods directory:
+   `/sdcard/Android/data/com.rockstargames.gtasa/mods/`
+4. Copy the contents of `dist/` and your Lua scripts into:
+   `/sdcard/Android/media/com.rockstargames.gtasa/monetloader/`
 
-The `port/aml-android-32-64` branch includes a GitHub Actions workflow that builds and checks both ABIs.
+Do not put helper `.so` files in the AML mods directory: AML scans the directory's `.so` files as candidate mods. This branch statically links LuaJIT so the MonetLoader package contains one AML-loadable shared library.
+
+The `port/aml-android-32-64` branch includes a GitHub Actions workflow that builds both ABIs and checks the ELF architecture and dynamic dependencies.
