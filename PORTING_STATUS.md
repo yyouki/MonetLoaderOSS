@@ -28,7 +28,7 @@ These are source-level findings, not proof of a successful build or in-game oper
 
 The first two-ABI build attempt failed before compilation because the old Android SDK setup action requested the discontinued SDK package `tools`. The workflow was updated to use the current setup action without requesting additional SDK packages.
 
-The next run successfully installed the NDK and configured CMake for both ABIs, then both compilers failed while instantiating Sol2's `readonly_wrapper` for member-variable pointers in `script::lua_info`. The failing implementation took the address of a templated `call` function in `lib/sol/sol.hpp`. The nine field bindings were changed to explicit `sol::readonly_property` getter lambdas. Lua-visible property names and read-only behavior are preserved. The new CI run must verify the fix; no build result is assumed here.
+The next run successfully installed the NDK and configured CMake for both ABIs, then both compilers failed while instantiating Sol2's `readonly_wrapper` for member-variable pointers in `script::lua_info`. The failing implementation took the address of a templated `call` function in `lib/sol/sol.hpp`. The nine field bindings were changed to explicit `sol::readonly_property` getter lambdas. Lua-visible property names and read-only behavior are preserved. The subsequent CI run verified the fix on both ABIs: each build completed, both MonetLoader and LuaJIT ELF headers matched the requested ABI, and both artifacts uploaded successfully.
 
 ## Build verification
 
@@ -46,10 +46,30 @@ It also checks the ELF class and machine type for both shared libraries. This ch
 - [x] Verify both ABI LuaJIT shared-library inputs exist.
 - [x] Verify architecture selection in the hook implementation.
 - [x] Add a two-ABI Android NDK CI workflow.
-- [ ] Obtain successful CI build results for both ABIs.
+- [x] Obtain successful CI build results for both ABIs (Android NDK 27.2.12479018, Release).
 - [x] Diagnose the first CI compiler failure on both ABIs: Sol2 member-variable binding in `cpp/script/script_manager.cpp` failed to resolve its templated callback address.
 - [x] Replace nine `sol::readonly(member_pointer)` bindings with equivalent explicit read-only getter lambdas to avoid the failing template instantiation.
-- [ ] Verify the getter change resolves the compile failure and address any subsequent compiler or linker failures.
+- [x] Verify the getter change resolves the compile failure; both native libraries linked successfully.
+- [x] Verify ELF architecture for `libmonetloader.so` and `libluajit-5.1.so` in both ABI packages.
+- [x] Upload separate GitHub Actions artifacts for both ABI packages.
+- [ ] Test installation and mod loading in AML on a 32-bit GTA SA environment.
+- [ ] Test installation and mod loading in AML on a 64-bit GTA SA environment.
+- [ ] Verify Lua script loading, ImGui rendering, input handling, hooks, and SAMP-related behavior on device.
+
+## Successful CI result
+
+The successful workflow run for the branch head is [run 47135528095](https://github.com/yyouki/MonetLoaderOSS/actions/runs/47135528095), built from commit `8a146e3daeb767d72bc5a20b705c243211ed01bc`.
+
+| ABI | MonetLoader ELF | LuaJIT ELF | Artifact |
+|---|---|---|---|
+| `armeabi-v7a` | ELF32 / ARM | ELF32 / ARM | `monetloader-armeabi-v7a` |
+| `arm64-v8a` | ELF64 / AArch64 | ELF64 / AArch64 | `monetloader-arm64-v8a` |
+
+The artifacts contain `libmonetloader.so`, the matching `libluajit-5.1.so`, and `dist/`. They are temporary GitHub Actions artifacts with a 14-day retention period, not a permanent release.
+
+## Remaining validation
+
+- [ ] Inspect packaged ELF dynamic dependencies and confirm the target AML/game environment supplies all required Android shared libraries (including the C++ runtime if needed).
 - [ ] Test installation and mod loading in AML on a 32-bit GTA SA environment.
 - [ ] Test installation and mod loading in AML on a 64-bit GTA SA environment.
 - [ ] Verify Lua script loading, ImGui rendering, input handling, hooks, and SAMP-related behavior on device.
