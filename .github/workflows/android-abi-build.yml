@@ -1,0 +1,81 @@
+name: Android ABI builds
+
+on:
+  push:
+    branches:
+      - port/aml-android-32-64
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.abi }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: armeabi-v7a
+            elf_class: ELF32
+            machine: ARM
+          - abi: arm64-v8a
+            elf_class: ELF64
+            machine: AArch64
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: sdkmanager --install "ndk;27.2.12479018"
+
+      - name: Configure CMake
+        run: |
+          cmake -S . -B "build/${{ matrix.abi }}" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI="${{ matrix.abi }}" \
+            -DANDROID_PLATFORM=android-21 \
+            -DANDROID_STL=c++_shared \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build MonetLoader
+        run: cmake --build "build/${{ matrix.abi }}" --parallel 2
+
+      - name: Verify ELF architectures and stage package
+        env:
+          EXPECTED_ELF_CLASS: ${{ matrix.elf_class }}
+          EXPECTED_MACHINE: ${{ matrix.machine }}
+          TARGET_ABI: ${{ matrix.abi }}
+        run: |
+          set -euo pipefail
+
+          readelf="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          output="artifacts/$TARGET_ABI"
+          mkdir -p "$output"
+
+          cp "build/$TARGET_ABI/libmonetloader.so" "$output/"
+          cp "lib/lua/bin/$TARGET_ABI/shared_release/libluajit-5.1.so" "$output/"
+          cp -a dist "$output/dist"
+
+          for library in "$output/libmonetloader.so" "$output/libluajit-5.1.so"; do
+            header="$("$readelf" -h "$library")"
+            printf '%s\n' "$header"
+            grep -F "Class:                             $EXPECTED_ELF_CLASS" <<< "$header"
+            grep -E "Machine:.*$EXPECTED_MACHINE" <<< "$header"
+          done
+
+      - name: Upload ABI package
+        uses: actions/upload-artifact@v4
+        with:
+          name: monetloader-${{ matrix.abi }}
+          path: artifacts/${{ matrix.abi }}/
+          if-no-files-found: error
+          retention-days: 14
