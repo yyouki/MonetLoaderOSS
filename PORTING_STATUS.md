@@ -52,8 +52,6 @@ It also checks the ELF class and machine type for both shared libraries. This ch
 - [x] Verify the getter change resolves the compile failure; both native libraries linked successfully.
 - [x] Verify ELF architecture for `libmonetloader.so` and `libluajit-5.1.so` in both ABI packages.
 - [x] Upload separate GitHub Actions artifacts for both ABI packages.
-- [ ] Test installation and mod loading in AML on a 32-bit GTA SA environment.
-- [ ] Test installation and mod loading in AML on a 64-bit GTA SA environment.
 - [ ] Verify Lua script loading, ImGui rendering, input handling, hooks, and SAMP-related behavior on device.
 
 ## Successful CI result
@@ -69,7 +67,9 @@ The artifacts contain `libmonetloader.so`, the matching `libluajit-5.1.so`, and 
 
 ## Remaining validation
 
-- [ ] Inspect packaged ELF dynamic dependencies and confirm the target AML/game environment supplies all required Android shared libraries (including the C++ runtime if needed).
+- [ ] Confirm the static-LuaJIT package passes the new dependency checks and inspect its final artifact.
+- [ ] Test the AML installation and mod loading on a 32-bit GTA SA environment.
+- [ ] Test the AML installation and mod loading on a 64-bit GTA SA environment.
 - [ ] Test installation and mod loading in AML on a 32-bit GTA SA environment.
 - [ ] Test installation and mod loading in AML on a 64-bit GTA SA environment.
 - [ ] Verify Lua script loading, ImGui rendering, input handling, hooks, and SAMP-related behavior on device.
@@ -81,3 +81,9 @@ Do not mark a build or runtime check as passed unless its corresponding command 
 ## C++ runtime packaging adjustment
 
 The downloaded CI artifacts were inspected with `readelf -d`. The first successful artifacts showed `libmonetloader.so` depending on `libc++_shared.so`, which was not included in the package. The official AML mod-development documentation's `Application.mk` example specifies `APP_STL := c++_static`. The CI configuration and README were therefore changed to use `ANDROID_STL=c++_static`. The workflow now rejects a MonetLoader binary that still has a `DT_NEEDED` entry for `libc++_shared.so`. This change is pending a fresh two-ABI CI run and artifact inspection.
+
+## AML mod-folder loading and single-library packaging
+
+Official AML documentation states that AML scans the flat `/sdcard/Android/data/<game.package>/mods/` directory for `.so` files and attempts to load each as a mod. The initial package included `libluajit-5.1.so` alongside `libmonetloader.so`, which could cause AML to process LuaJIT as a separate mod candidate. The repository already contains static LuaJIT archives for both ABIs, so this branch now sets `LUAJIT_SHARED OFF` and links LuaJIT into `libmonetloader.so`. The CI artifact no longer stages a separate LuaJIT shared object and rejects both `libc++_shared.so` and `libluajit-5.1.so` as dynamic dependencies. The README now documents AML's mods directory separately from MonetLoader's data directory under Android/media.
+
+This packaging change is pending a fresh CI build and artifact inspection. Do not use the earlier successful artifacts containing a separate `libluajit-5.1.so` for the AML flat mods directory; they are superseded by the new single-library packaging attempt.
