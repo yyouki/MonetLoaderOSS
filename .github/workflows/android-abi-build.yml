@@ -32,7 +32,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
 
       - name: Install Android NDK
         run: sdkmanager --install "ndk;27.2.12479018"
@@ -68,7 +70,7 @@ jobs:
           for library in "$output/libmonetloader.so" "$output/libluajit-5.1.so"; do
             header="$("$readelf" -h "$library")"
             printf '%s\n' "$header"
-            grep -F "Class:                             $EXPECTED_ELF_CLASS" <<< "$header"
+            grep -E "Class:[[:space:]]+$EXPECTED_ELF_CLASS" <<< "$header"
             grep -E "Machine:.*$EXPECTED_MACHINE" <<< "$header"
           done
 
