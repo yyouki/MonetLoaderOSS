@@ -64,10 +64,9 @@ jobs:
           mkdir -p "$output"
 
           cp "build/$TARGET_ABI/libmonetloader.so" "$output/"
-          cp "lib/lua/bin/$TARGET_ABI/shared_release/libluajit-5.1.so" "$output/"
           cp -a dist "$output/dist"
 
-          for library in "$output/libmonetloader.so" "$output/libluajit-5.1.so"; do
+          for library in "$output/libmonetloader.so"; do
             header="$("$readelf" -h "$library")"
             printf '%s\n' "$header"
             grep -E "Class:[[:space:]]+$EXPECTED_ELF_CLASS" <<< "$header"
@@ -77,10 +76,12 @@ jobs:
           # AML's mod-build example uses the static C++ runtime; reject a runtime
           # dependency that the game APK may not provide.
           dynamic="$("$readelf" -d "$output/libmonetloader.so")"
-          if grep -F "Shared library: [libc++_shared.so]" <<< "$dynamic"; then
-            echo "Unexpected libc++_shared.so dependency in MonetLoader" >&2
-            exit 1
-          fi
+          for forbidden in "libc++_shared.so" "libluajit-5.1.so"; do
+            if grep -F "Shared library: [$forbidden]" <<< "$dynamic"; then
+              echo "Unexpected external dependency in MonetLoader: $forbidden" >&2
+              exit 1
+            fi
+          done
 
       - name: Upload ABI package
         uses: actions/upload-artifact@v4
