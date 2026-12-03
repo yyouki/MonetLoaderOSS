@@ -45,7 +45,7 @@ jobs:
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI="${{ matrix.abi }}" \
             -DANDROID_PLATFORM=android-21 \
-            -DANDROID_STL=c++_shared \
+            -DANDROID_STL=c++_static \
             -DCMAKE_BUILD_TYPE=Release
 
       - name: Build MonetLoader
@@ -73,6 +73,14 @@ jobs:
             grep -E "Class:[[:space:]]+$EXPECTED_ELF_CLASS" <<< "$header"
             grep -E "Machine:.*$EXPECTED_MACHINE" <<< "$header"
           done
+
+          # AML's mod-build example uses the static C++ runtime; reject a runtime
+          # dependency that the game APK may not provide.
+          dynamic="$("$readelf" -d "$output/libmonetloader.so")"
+          if grep -F "Shared library: [libc++_shared.so]" <<< "$dynamic"; then
+            echo "Unexpected libc++_shared.so dependency in MonetLoader" >&2
+            exit 1
+          fi
 
       - name: Upload ABI package
         uses: actions/upload-artifact@v4
